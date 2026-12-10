@@ -18,7 +18,7 @@ jobs:
 
     - name: Fix XML attributes safely
       run: |
-        find . -name "*.xml" -type f -exec sed -i -E 's/(android|app):(cardElevation|cornerRadius|cardBackgroundColor)="[^"]*"//g' {} +
+        find . -name "*.xml" -type f -exec sed -i -E 's/(android|app):(cardElevation|cornerRadius|cardCornerRadius|cardBackgroundColor|strokeWidth)="[^"]*"//g' {} +
 
     - name: Set up JDK 17
       uses: actions/setup-java@v4
