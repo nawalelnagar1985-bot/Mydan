@@ -32,10 +32,8 @@ jobs:
         PROJECT_DIR=$(dirname $(find . -name "settings.gradle*" | head -n 1))
         cd "$PROJECT_DIR"
 
-        # 1. Add Internet & Location Permissions
         sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"\/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"\/>\n    <application/' app/src/main/AndroidManifest.xml
 
-        # 2. Create Custom App Icon (Dark Green & Gold)
         mkdir -p app/src/main/res/drawable-anydpi-v26 app/src/main/res/mipmap-anydpi-v26
         cat << 'EOF' > app/src/main/res/drawable/ic_maydan_logo.xml
         <vector xmlns:android="http://android.com"
@@ -45,6 +43,7 @@ jobs:
             <path android:fillColor="#D4AF37" android:pathData="M54,22C40.7,22 30,32.7 30,46c0,18 24,40 24,40s24,-22 24,-40C78,32.7 67.3,22 54,22zM54,54.5c-4.7,0 -8.5,-3.8 -8.5,-8.5s3.8,-8.5 8.5,-8.5s8.5,3.8 8.5,8.5S58.7,54.5 54,54.5z"/>
         </vector>
         EOF
+
         cat << 'EOF' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
         <?xml version="1.0" encoding="utf-8"?>
         <adaptive-icon xmlns:android="http://android.com">
@@ -52,28 +51,12 @@ jobs:
             <foreground android:drawable="@drawable/ic_maydan_logo"/>
         </adaptive-icon>
         EOF
+
         cp app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
         sed -i 's/android:label=/android:icon="@mipmap\/ic_launcher" android:roundIcon="@mipmap\/ic_launcher_round" android:label=/' app/src/main/AndroidManifest.xml
 
-        # 3. Enhance Colors for High-Contrast Dark Black Text
-        cat << 'EOF' > app/src/main/res/values/colors.xml
-        <?xml version="1.0" encoding="utf-8"?>
-        <resources>
-            <color name="maydan_green_dark">#004D26</color>
-            <color name="maydan_gold">#D4AF37</color>
-            <color name="text_primary">#000000</color>
-            <color name="text_secondary">#1A1A1A</color>
-            <color name="hint_dark">#333333</color>
-            <color name="bg_light">#F5F7F6</color>
-            <color name="white">#FFFFFF</color>
-        </resources>
-        EOF
-
-        # 4. Safe XML Cleanup & Dark Bold Text Enforcement
         find . -name "*.xml" -type f -exec sed -i -E 's/(android|app):(cardElevation|cornerRadius|cardCornerRadius|cardBackgroundColor|strokeWidth)="[^"]*"//g' {} +
-        find app/src/main/res/layout -name "*.xml" -type f -exec sed -i 's/<EditText/<EditText android:textColor="#000000" android:textColorHint="#333333" android:textStyle="bold" android:textSize="16sp"/g' {} +
 
-        # 5. Build Upgraded MainActivity with Splash, Embedded Satellite Map + Polygon, Paid Urban Boundary Inquiry & Final Approved Form
         cat << 'EOF' > app/src/main/java/com/sharkia/maydan/MainActivity.kt
         package com.sharkia.maydan
 
@@ -89,7 +72,6 @@ jobs:
         import android.os.Handler
         import android.os.Looper
         import android.view.Gravity
-        import android.view.View
         import android.webkit.JavascriptInterface
         import android.webkit.WebChromeClient
         import android.webkit.WebView
@@ -116,16 +98,14 @@ jobs:
             private val pickFileLauncher = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
                 if (uri != null) {
                     selectedAttachmentUri = uri
-                    tvAttachmentStatus.text = "✅ تم إرفاق المستند/الكروكي بنجاح"
+                    tvAttachmentStatus.text = "تم إرفاق المستند/الكروكي بنجاح"
                     tvAttachmentStatus.setTextColor(Color.parseColor("#004D26"))
                 }
             }
 
-            @SuppressLint("SetJavaScriptEnabled")
             override fun onCreate(savedInstanceState: Bundle?) {
                 super.onCreate(savedInstanceState)
 
-                // Splash Screen Layout with Bold Dark Green MAYDAN Logo
                 val splashLayout = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
@@ -138,7 +118,7 @@ jobs:
                 }
                 val logoText = TextView(this).apply {
                     text = "MAYDAN"
-                    textSize = 44f
+                    textSize = 46f
                     setTypeface(null, Typeface.BOLD)
                     setTextColor(Color.parseColor("#004D26"))
                     letterSpacing = 0.15f
@@ -176,7 +156,6 @@ jobs:
                     setPadding(32, 32, 32, 48)
                 }
 
-                // Header
                 val header = TextView(this).apply {
                     text = "MAYDAN - الرفع المساحي والاستعلامات"
                     textSize = 22f
@@ -187,9 +166,8 @@ jobs:
                 }
                 root.addView(header)
 
-                // Embedded Satellite Map + Polygon Drawing inside Main Screen
                 val mapTitle = TextView(this).apply {
-                    text = "📍 الخريطة الفضائية (اضغط لتحديد نقاط البوليجون):"
+                    text = "الخريطة الفضائية (اضغط لتحديد نقاط البوليجون):"
                     textSize = 16f
                     setTypeface(null, Typeface.BOLD)
                     setTextColor(Color.BLACK)
@@ -211,3 +189,29 @@ jobs:
                                 polygonAreaText = "$areaSqm متر مربع"
                                 tvCoordsDisplay.text = "إحداثيات المضلع: $coords\nالمساحة التقريبية: $polygonAreaText"
                             }
+                        }
+                    }, "AndroidMap")
+                }
+
+                val mapHtml = """
+                <!DOCTYPE html>
+                <html>
+                <head>
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <link rel="stylesheet" href="https://unpkg.com"/>
+                <script src="https://unpkg.com"></script>
+                <style>
+                body, html, #map { margin:0; padding:0; width:100%; height:100%; }
+                .controls { position:absolute; top:10px; right:10px; z-index:1000; display:flex; gap:6px; }
+                button { background:#004D26; color:#fff; border:2px solid #D4AF37; padding:8px 12px; font-weight:bold; border-radius:6px; font-size:13px; }
+                </style>
+                </head>
+                <body>
+                <div class="controls">
+                    <button onclick="locateMe()">موقعي GPS</button>
+                    <button onclick="clearPoly()">مسح الرسم</button>
+                </div>
+                <div id="map"></div>
+                <script>
+                var map = L.map('map').setView([30.5877, 31.5020], 16);
+                L.tileLayer('https://arcgisonline.com{z}/{y}/{x}', {
