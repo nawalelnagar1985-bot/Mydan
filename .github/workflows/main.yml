@@ -16,11 +16,9 @@ jobs:
     - name: Unzip project
       run: unzip -o MaydanAndroidPrototype.zip
 
-    - name: Clean problematic XML attributes
+    - name: Fix XML attributes safely
       run: |
-        find . -name "*.xml" -type f -exec sed -i '/cardElevation/d' {} +
-        find . -name "*.xml" -type f -exec sed -i '/cornerRadius/d' {} +
-        find . -name "*.xml" -type f -exec sed -i '/cardBackgroundColor/d' {} +
+        find . -name "*.xml" -type f -exec sed -i -E 's/(android|app):(cardElevation|cornerRadius|cardBackgroundColor)="[^"]*"//g' {} +
 
     - name: Set up JDK 17
       uses: actions/setup-java@v4
