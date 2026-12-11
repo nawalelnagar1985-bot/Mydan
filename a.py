@@ -9,7 +9,8 @@ open("app/src/main/AndroidManifest.xml", "w").write(m.replace("android:label=", 
 open("app/src/main/res/drawable/ic_maydan.xml", "w").write('<vector xmlns:android="http://android.com" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#0B3B24" android:pathData="M0,0h108v108h-108z"/><path android:fillColor="#D4AF37" android:pathData="M54,18C38.5,18 26,30.5 26,46c0,21 28,46 28,46s28,-25 28,-46C82,30.5 69.5,18 54,18z"/></vector>')
 open("app/src/main/res/drawable/bg_sharkia.xml", "w").write('<vector xmlns:android="http://android.com" android:width="300dp" android:height="300dp" android:viewportWidth="300" android:viewportHeight="300"><path android:fillColor="#180B3B24" android:strokeColor="#400B3B24" android:strokeWidth="3" android:pathData="M145,25 L195,35 L235,65 L255,115 L240,165 L210,210 L175,255 L130,275 L95,250 L75,205 L55,160 L65,110 L95,65 Z"/></vector>')
 
-kt = '''package com.sharkia.maydan
+with open("app/src/main/java/com/sharkia/maydan/MainActivity.kt", "w") as f:
+    f.write("""package com.sharkia.maydan
 import android.Manifest; import android.annotation.SuppressLint; import android.app.AlertDialog
 import android.graphics.*; import android.graphics.drawable.GradientDrawable; import android.os.*
 import android.view.*; import android.webkit.*; import android.widget.*
@@ -64,5 +65,6 @@ class MainActivity : AppCompatActivity() {
         body.addView(Button(this).apply { text = "📊 لوحة متخذي القرار (كافة المنظومات)"; textSize = 16f; setTypeface(null, Typeface.BOLD); setBackgroundColor(Color.parseColor("#D4AF37")); setTextColor(Color.BLACK); layoutParams = LinearLayout.LayoutParams(-1,-2).apply { topMargin = 12 }; setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("قاعدة بيانات متخذي القرار - الشرقية").setMessage("إجمالي المعاملات (${db.size}):\\n\\n${if(db.isEmpty()) "لا توجد معاملات مسجلة بعد." else db.joinToString("\\n\\n")}").setPositiveButton("إغلاق", null).show() } })
         sc.addView(body); main.addView(sc); setContentView(main)
     }
-}'''
+}""")
 
+subprocess.run("gradle assembleDebug", shell=True, check=True)
