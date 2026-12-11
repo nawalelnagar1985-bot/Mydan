@@ -1,4 +1,4 @@
-name: Build Maydan App
+name: Build Maydan Sharkia UI
 on:
   push:
     branches: [ "main" ]
@@ -15,76 +15,118 @@ jobs:
     - uses: gradle/actions/setup-gradle@v4
       with:
         gradle-version: '8.9'
-    - name: Patch and Build
+    - name: Build Exact Presentation UI
       run: |
         cd $(dirname $(find . -name "settings.gradle*" | head -n 1))
         find . -name "*.xml" -type f -exec sed -i -E 's/(android|app):(cardElevation|cornerRadius|cardCornerRadius|cardBackgroundColor|strokeWidth)="[^"]*"//g' {} +
         sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"\/>\n<application android:usesCleartextTraffic="true" /' app/src/main/AndroidManifest.xml
         sed -i -E 's/android:(icon|roundIcon)="[^"]*"//g; s/android:label=/android:icon="@drawable\/ic_maydan" android:roundIcon="@drawable\/ic_maydan" android:label=/' app/src/main/AndroidManifest.xml
-        echo '<vector xmlns:android="http://android.com" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#004D26" android:pathData="M0,0h108v108h-108z"/><path android:fillColor="#D4AF37" android:pathData="M54,18C38.5,18 26,30.5 26,46c0,21 28,46 28,46s28,-25 28,-46C82,30.5 69.5,18 54,18z"/></vector>' > app/src/main/res/drawable/ic_maydan.xml
-        echo '<vector xmlns:android="http://android.com" android:width="300dp" android:height="300dp" android:viewportWidth="300" android:viewportHeight="300"><path android:fillColor="#18004D26" android:strokeColor="#35004D26" android:strokeWidth="3" android:pathData="M145,25 L195,35 L235,65 L255,115 L240,165 L210,210 L175,255 L130,275 L95,250 L75,205 L55,160 L65,110 L95,65 Z"/></vector>' > app/src/main/res/drawable/bg_sharkia.xml
-        sed -i -E 's/android:textColor="[^"]*"/android:textColor="#000000"/g; s/android:textColorHint="[^"]*"/android:textColorHint="#222222"/g' app/src/main/res/layout/activity_main.xml
-        cat << 'EOF' > app/src/main/java/com/sharkia/maydan/MaydanEnhancer.kt
+        echo '<vector xmlns:android="http://android.com" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#004D26" android:pathData="M0,0h108v108h-108z"/><path android:fillColor="#D4AF37" android:pathData="M54,18C38.5,18 26,30.5 26,46c0,21 28,46 28,46s28,-25 28,-46C82,30.5 69.5,18 54,18zM54,56c-5.5,0 -10,-4.5 -10,-10s4.5,-10 10,-10s10,4.5 10,10S59.5,56 54,56z"/></vector>' > app/src/main/res/drawable/ic_maydan.xml
+        echo '<vector xmlns:android="http://android.com" android:width="300dp" android:height="300dp" android:viewportWidth="300" android:viewportHeight="300"><path android:fillColor="#18004D26" android:strokeColor="#40004D26" android:strokeWidth="3" android:pathData="M145,25 L195,35 L235,65 L255,115 L240,165 L210,210 L175,255 L130,275 L95,250 L75,205 L55,160 L65,110 L95,65 Z"/><path android:fillColor="#00000000" android:strokeColor="#30D4AF37" android:strokeWidth="2" android:pathData="M95,120 L150,135 L210,125 M135,70 L145,195"/></vector>' > app/src/main/res/drawable/bg_sharkia.xml
+        cat << 'EOF' > app/src/main/java/com/sharkia/maydan/MainActivity.kt
         package com.sharkia.maydan
         import android.Manifest
         import android.annotation.SuppressLint
-        import android.app.*
+        import android.app.AlertDialog
         import android.graphics.*
+        import android.graphics.drawable.GradientDrawable
         import android.os.*
         import android.view.*
         import android.webkit.*
         import android.widget.*
+        import androidx.appcompat.app.AppCompatActivity
         import androidx.core.app.ActivityCompat
 
-        object MaydanEnhancer {
-            val logs = mutableListOf<String>()
+        class MainActivity : AppCompatActivity() {
+            private val dbRecords = mutableListOf<String>()
+            private var gpsText = "30.58770, 31.50200 GPS"
+            private var areaText = "0.0 متر مربع"
+            private lateinit var tvMapOverlay: TextView
+            private lateinit var spSystem: Spinner
+            private lateinit var spCity: Spinner
+            private lateinit var etBorders: EditText
+            private lateinit var etDims: EditText
+            private lateinit var etNotes: EditText
+
+            override fun onCreate(savedInstanceState: Bundle?) {
+                super.onCreate(savedInstanceState)
+                val splash = FrameLayout(this).apply { setBackgroundColor(Color.WHITE) }
+                splash.addView(ImageView(this).apply { setImageResource(R.drawable.bg_sharkia); scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(30,30,30,30) })
+                val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+                box.addView(TextView(this).apply { text = "ميدان"; textSize = 68f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#004D26")); gravity = Gravity.CENTER })
+                box.addView(TextView(this).apply { text = "منظومة ربط مجالس المدن بالديوان العام - الشرقية"; textSize = 16f; setTypeface(null, Typeface.BOLD); setTextColor(Color.BLACK); gravity = Gravity.CENTER })
+                splash.addView(box)
+                setContentView(splash)
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 1)
+                Handler(Looper.getMainLooper()).postDelayed({ buildPresentationUI() }, 2200)
+            }
+
             @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
-            fun attach(act: Activity) {
-                ActivityCompat.requestPermissions(act, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 10)
-                val decor = act.window.decorView as ViewGroup
-                val splash = FrameLayout(act).apply { setBackgroundColor(Color.WHITE); elevation = 50f }
-                splash.addView(ImageView(act).apply { setImageResource(R.drawable.bg_sharkia); scaleType = ImageView.ScaleType.FIT_CENTER })
-                splash.addView(TextView(act).apply { text = "ميدان"; textSize = 64f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#004D26")); gravity = Gravity.CENTER })
-                decor.addView(splash, ViewGroup.LayoutParams(-1, -1))
-                Handler(Looper.getMainLooper()).postDelayed({ decor.removeView(splash) }, 2000)
+            private fun buildPresentationUI() {
+                val rootLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#F3F5F4")) }
 
-                val all = ArrayList<View>(); fun scan(v: View) { all.add(v); if (v is ViewGroup) for (i in 0 until v.childCount) scan(v.getChildAt(i)) }
-                scan(act.findViewById(android.R.id.content))
-                val edits = all.filterIsInstance<EditText>().onEach { it.setTextColor(Color.BLACK); it.setHintTextColor(Color.DKGRAY); it.setTypeface(null, Typeface.BOLD) }
-                val spins = all.filterIsInstance<Spinner>()
+                // Top Green Header matching Slides 4 & 5
+                val header = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#0B3B24")); setPadding(28, 28, 28, 24)
+                }
+                header.addView(TextView(this).apply {
+                    text = "تطبيق ميدان - محافظة الشرقية"; textSize = 20f; setTypeface(null, Typeface.BOLD)
+                    setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                })
+                header.addView(TextView(this).apply {
+                    text = "منظومة ربط مجالس المدن بالديوان العام"; textSize = 13f
+                    setTextColor(Color.parseColor("#D4AF37")); gravity = Gravity.CENTER
+                })
+                rootLayout.addView(header)
 
-                val web = WebView(act).apply {
-                    layoutParams = LinearLayout.LayoutParams(-1, 650).apply { setMargins(0, 12, 0, 12) }
-                    settings.javaScriptEnabled = true; settings.domStorageEnabled = true; webChromeClient = WebChromeClient(); webViewClient = WebViewClient()
+                val scroll = ScrollView(this)
+                val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(24, 20, 24, 40) }
+
+                // Satellite Map Card with Live Overlay matching Slides 4 & 8
+                val mapFrame = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 680) }
+                val web = WebView(this).apply {
+                    settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+                    webChromeClient = WebChromeClient(); webViewClient = WebViewClient()
                     setOnTouchListener { v, _ -> v.parent?.requestDisallowInterceptTouchEvent(true); false }
                     addJavascriptInterface(object {
-                        @JavascriptInterface fun onPoly(c: String, a: String) = act.runOnUiThread {
-                            edits.firstOrNull { (it.hint?.toString() ?: "").contains("إحداثي") || (it.hint?.toString() ?: "").contains("موقع") || (it.hint?.toString() ?: "").contains("GPS", true) }?.setText(c)
-                            edits.firstOrNull { (it.hint?.toString() ?: "").contains("مساح") }?.setText("$a م²")
+                        @JavascriptInterface fun onPoly(c: String, a: String) = runOnUiThread {
+                            gpsText = "$c GPS"; areaText = "$a متر مربع"
+                            tvMapOverlay.text = "📍 نقطة الارتكاز: $gpsText\n📐 المساحة: $areaText"
                         }
                     }, "M")
                 }
-                val html = "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><link rel='stylesheet' href='https://unpkg.com><script src='https://unpkg.com'></script><style>html,body,#m{margin:0;height:100%}.b{position:absolute;top:8px;right:8px;z-index:999}button{background:#004D26;color:#fff;border:2px solid #D4AF37;padding:6px 10px;font-weight:bold}</style></head><body><div class='b'><button onclick='m.locate({setView:true,maxZoom:18})'>GPS</button><button onclick='pts=[];mks.forEach(x=>m.removeLayer(x));mks=[];p.setLatLngs([]);M.onPoly(\"\",\"0\")'>مسح</button></div><div id='m'></div><script>var m=L.map('m').setView([30.5877,31.5020],16);L.tileLayer('https://arcgisonline.com{z}/{y}/{x}',{maxZoom:20}).addTo(m);var pts=[],mks=[],p=L.polygon([],{color:'#FFD700',fillOpacity:0.35}).addTo(m);m.on('click',e=>{pts.push(e.latlng);mks.push(L.circleMarker(e.latlng,{radius:6,color:'#004D26',fillColor:'#FFD700',fillOpacity:1}).addTo(m));p.setLatLngs(pts);var a=0;for(var i=0;i<pts.length;i++){var j=(i+1)%pts.length;a+=(pts[i].lng*111320*Math.cos(pts[i].lat*Math.PI/180)*pts[j].lat*110540)-(pts[j].lng*111320*Math.cos(pts[j].lat*Math.PI/180)*pts[i].lat*110540)}M.onPoly(pts.map(x=>x.lat.toFixed(5)+','+x.lng.toFixed(5)).join(' | '),Math.abs(a/2).toFixed(1))});m.on('locationfound',e=>L.marker(e.latlng).addTo(m));</script></body></html>"
+                val html = """<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>
+                <link rel='stylesheet' href='https://unpkg.com>
+                <script src='https://unpkg.com'></script>
+                <style>html,body,#m{margin:0;height:100%}.b{position:absolute;top:10px;right:10px;z-index:999;display:flex;gap:6px}
+                button{background:#0B3B24;color:#fff;border:2px solid #D4AF37;padding:7px 12px;font-weight:bold;border-radius:6px}</style></head>
+                <body><div class='b'><button onclick='m.locate({setView:true,maxZoom:18})'>موقعي GPS</button>
+                <button onclick='pts=[];mks.forEach(x=>m.removeLayer(x));mks=[];p.setLatLngs([]);M.onPoly("0,0","0")'>مسح المضلع</button></div>
+                <div id='m'></div><script>
+                var m=L.map('m').setView([30.5877,31.5020],17);
+                L.tileLayer('https://arcgisonline.com{z}/{y}/{x}',{maxZoom:20}).addTo(m);
+                var pts=[],mks=[],p=L.polygon([],{color:'#F59E0B',fillColor:'#F59E0B',fillOpacity:0.35,weight:3}).addTo(m);
+                m.on('click',e=>{pts.push(e.latlng);mks.push(L.circleMarker(e.latlng,{radius:6,color:'#0B3B24',fillColor:'#F59E0B',fillOpacity:1}).addTo(m));
+                p.setLatLngs(pts);var a=0;for(var i=0;i<pts.length;i++){var j=(i+1)%pts.length;a+=(pts[i].lng*111320*Math.cos(pts[i].lat*Math.PI/180)*pts[j].lat*110540)-(pts[j].lng*111320*Math.cos(pts[j].lat*Math.PI/180)*pts[i].lat*110540)}
+                M.onPoly(pts[0].lat.toFixed(5)+', '+pts[0].lng.toFixed(5),Math.abs(a/2).toFixed(1))});
+                m.on('locationfound',e=>L.marker(e.latlng).addTo(m));</script></body></html>"""
                 web.loadDataWithBaseURL("https://unpkg.com", html, "text/html", "UTF-8", null)
+                mapFrame.addView(web, FrameLayout.LayoutParams(-1, -1))
 
-                val box = all.filterIsInstance<LinearLayout>().maxByOrNull { it.childCount }
-                val holder = all.firstOrNull { val n = try { act.resources.getResourceEntryName(it.id) } catch (e: Exception) { "" }; (n.contains("map", true) || n.contains("grid", true)) && it !is Button }
-                if (holder != null && holder.parent is ViewGroup) { (holder.parent as ViewGroup).apply { val i = indexOfChild(holder); removeView(holder); addView(web, i) } } else box?.addView(web, 1.coerceAtMost(box.childCount))
+                tvMapOverlay = TextView(this).apply {
+                    text = "📍 اضغط على الخريطة الفضائية لتحديد أركان البوليجون\n📐 المساحة: 0.0 متر مربع"
+                    setTextColor(Color.WHITE); textSize = 13f; setTypeface(null, Typeface.BOLD)
+                    setBackgroundColor(Color.parseColor("#CC0B3B24")); setPadding(18, 12, 18, 12)
+                }
+                mapFrame.addView(tvMapOverlay, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+                body.addView(mapFrame)
 
-                all.filterIsInstance<Button>().forEach { b -> b.setOnClickListener { logs.add("• ${spins.mapNotNull { it.selectedItem }.joinToString(" - ")} | ${edits.mapNotNull { it.text?.toString()?.takeIf { t -> t.isNotBlank() } }.joinToString(", ")}"); Toast.makeText(act, "تم الحفظ في قاعدة البيانات", Toast.LENGTH_SHORT).show() } }
-                box?.addView(Button(act).apply {
-                    text = "📊 لوحة متخذي القرار (كافة المنظومات)"; setBackgroundColor(Color.parseColor("#004D26")); setTextColor(Color.parseColor("#FFD700")); setTypeface(null, Typeface.BOLD)
-                    setOnClickListener {
-                        val sys = spins.mapIndexed { i, s -> "منظومة ${i + 1}: " + (0 until (s.adapter?.count ?: 0)).map { s.adapter.getItem(it) }.joinToString("، ") }.joinToString("\n\n")
-                        AlertDialog.Builder(act).setTitle("قاعدة بيانات متخذي القرار - الشرقية").setMessage("📌 المنظومات:\n$sys\n\n📌 السجلات (${logs.size}):\n${logs.joinToString("\n")}").setPositiveButton("إغلاق", null).show()
-                    }
-                })
-            }
-        }
-        EOF
-        sed -i '0,/setContentView([^)]*)/s//&\n        MaydanEnhancer.attach(this)/' app/src/main/java/com/sharkia/maydan/MainActivity.kt
-        gradle assembleDebug
-    - uses: actions/upload-artifact@v4
-      with:
-        name: Maydan-Sharkia-Final
-        path: "**/build/outputs/apk/debug/*.apk"
+                fun cardBg() = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = 16f; setStroke(2, Color.parseColor("#D1D5DB")) }
+                fun label(t: String) = TextView(this).apply { text = t; textSize = 15f; setTypeface(null, Typeface.BOLD); setTextColor(Color.parseColor("#0B3B24")); setPadding(0, 18, 0, 6) }
+                fun boldEdit(h: String) = EditText(this).apply {
+                    hint = h; setTextColor(Color.BLACK); setHintTextColor(Color.parseColor("#374151"))
+                    setTypeface(null, Typeface.BOLD); textSize = 16f; background = cardBg(); setPadding(22, 20, 22, 20)
+                }
+
+                // 5 Systems Dropdown from Slide 3
+                body.addView(label("1. الجهة المستقبلة / المنظومة المختصة (الديوان العام):"))
